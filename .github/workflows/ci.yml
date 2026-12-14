@@ -1,0 +1,67 @@
+name: ci
+
+# GitHub-hosted runners only: this repository is public, and pull requests
+# from forks run here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      # Nothing is linked: the checks need no SDK.
+      DOCS_RS: "1"
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup show active-toolchain
+      - run: cargo fmt --all --check
+      # The library code; the tests need an SDK and are linted with them.
+      - run: cargo clippy --locked --workspace --lib -- -D warnings
+      - run: cargo doc --locked --no-deps
+      - run: bash -n scripts/test.sh reeflow-sys/generate.sh
+
+  licences:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-deny@0.22.2
+      - run: cargo deny --locked check licenses bans sources
+
+  # The tests against the latest release, verified with the release key in
+  # reeflow-sdk.pub. Skipped until both exist.
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Latest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2> /dev/null || true)
+          if [ -z "$tag" ] || [ ! -f reeflow-sdk.pub ]; then
+            echo "::notice::no release or no reeflow-sdk.pub yet; tests against a release skipped"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/sdk"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/sdk" \
+            --pattern 'reeflow-sdk-*-x86_64-unknown-linux-gnu.tar.xz' --pattern 'SHA256SUMS*'
+          echo "archive=$(ls "$RUNNER_TEMP"/sdk/reeflow-sdk-*.tar.xz)" >> "$GITHUB_OUTPUT"
+      - name: Tests
+        if: steps.release.outputs.archive != ''
+        run: scripts/test.sh "${{ steps.release.outputs.archive }}" reeflow-sdk.pub
