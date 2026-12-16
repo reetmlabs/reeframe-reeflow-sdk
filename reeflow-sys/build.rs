@@ -16,10 +16,10 @@
 //! DOCS_RS                    nothing is linked
 //! ```
 //!
-//! Until the first release the crate pins no hash and embeds no key, so it
-//! downloads nothing, and an archive needs `REEFLOW_SDK_PUBKEY`, the key
-//! that signed it. Offline and vendored builds set REEFLOW_SDK_ARCHIVE or
-//! REEFLOW_SDK_DIR.
+//! An archive's signature is checked against the release key embedded here
+//! (the same as `reeflow-sdk.pub`), or `REEFLOW_SDK_PUBKEY` when set. Until
+//! the first release the crate pins no hash, so it downloads nothing.
+//! Offline and vendored builds set REEFLOW_SDK_ARCHIVE or REEFLOW_SDK_DIR.
 //!
 //! It sets `DEP_REEFLOW_LIB` (the directory holding libreeflow and the
 //! FFmpeg libraries) and `DEP_REEFLOW_INCLUDE` for dependents' build
@@ -33,8 +33,9 @@ use std::process::Command;
 
 use sha2::{Digest, Sha256};
 
-/// The release signing key (minisign, base64), once there is one.
-const PUBLIC_KEY: Option<&str> = None;
+/// The release signing key (minisign, base64), key id 3C1CB4F55358D043;
+/// the second line of `reeflow-sdk.pub`.
+const PUBLIC_KEY: &str = "RWRD0FhT9bQcPPgrgsqUvCiCHsAuk3w1VVuoeA7QNIIFuAHBmnjbJsLy";
 
 /// Where the SDK's releases are, one tag `vX.Y.Z` each.
 const RELEASES: &str = "https://github.com/reetmlabs/reeframe-reeflow-sdk/releases";
@@ -105,7 +106,7 @@ fn sdk_dir() -> Result<PathBuf, String> {
         return Ok(dir);
     }
     let target = env::var("TARGET").unwrap_or_default();
-    if PUBLIC_KEY.is_some() && PINNED.iter().any(|(t, _)| *t == target) {
+    if PINNED.iter().any(|(t, _)| *t == target) {
         let archive = download(&target)?;
         verify(&archive)?;
         let dir = extract(&archive)?;
@@ -166,15 +167,8 @@ fn verify(archive: &Path) -> Result<(), String> {
                 .or_else(|_| minisign_verify::PublicKey::from_base64(text.trim()))
                 .map_err(|e| format!("REEFLOW_SDK_PUBKEY: {e}"))?
         }
-        None => match PUBLIC_KEY {
-            Some(b64) => minisign_verify::PublicKey::from_base64(b64)
-                .map_err(|e| format!("embedded key: {e}"))?,
-            None => {
-                return Err("this crate version embeds no release key yet: set \
-                            REEFLOW_SDK_PUBKEY to the key that signed the archive"
-                    .into());
-            }
-        },
+        None => minisign_verify::PublicKey::from_base64(PUBLIC_KEY)
+            .map_err(|e| format!("embedded key: {e}"))?,
     };
     let signature =
         minisign_verify::Signature::decode(&sig).map_err(|e| format!("SHA256SUMS.minisig: {e}"))?;
