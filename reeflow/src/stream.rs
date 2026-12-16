@@ -59,6 +59,40 @@ impl Stream {
         Ok(n)
     }
 
+    /// Sets how the stream redials, from its next connection end or failed
+    /// dial on.
+    pub fn set_reconnect(&self, reconnect: Reconnect) -> Result<()> {
+        let raw = sys::rf_reconnect {
+            size: size_of::<sys::rf_reconnect>() as u32,
+            stable_after_ms: millis(reconnect.stable_after),
+            circuit_failures: reconnect.circuit_failures.unwrap_or(sys::RF_CIRCUIT_NEVER),
+            circuit_open_for_ms: millis(reconnect.circuit_open_for),
+            max_delay_after_stable_ms: millis(reconnect.max_delay_after_stable),
+        };
+        // SAFETY: a live handle and a sized struct.
+        check(unsafe { sys::rf_stream_set_reconnect(self.raw, &raw) })
+    }
+
+    /// How the stream redials now.
+    pub fn reconnect(&self) -> Result<Reconnect> {
+        let mut raw = sys::rf_reconnect {
+            size: size_of::<sys::rf_reconnect>() as u32,
+            stable_after_ms: 0,
+            circuit_failures: 0,
+            circuit_open_for_ms: 0,
+            max_delay_after_stable_ms: 0,
+        };
+        // SAFETY: a live handle and a sized struct to write.
+        check(unsafe { sys::rf_stream_get_reconnect(self.raw, &mut raw) })?;
+        Ok(Reconnect {
+            stable_after: Duration::from_millis(raw.stable_after_ms.into()),
+            circuit_failures: (raw.circuit_failures != sys::RF_CIRCUIT_NEVER)
+                .then_some(raw.circuit_failures),
+            circuit_open_for: Duration::from_millis(raw.circuit_open_for_ms.into()),
+            max_delay_after_stable: Duration::from_millis(raw.max_delay_after_stable_ms.into()),
+        })
+    }
+
     /// Keeps the stream connected and reports each change of state, from
     /// [`HoldState::Connecting`]. Live video that stops for `stall`
     /// (zero: 10 s) reports [`HoldState::Down`].
@@ -205,6 +239,36 @@ impl std::fmt::Debug for Stream {
 
 fn millis(d: Duration) -> u32 {
     u32::try_from(d.as_millis()).unwrap_or(u32::MAX)
+}
+
+/// How a stream redials after its connection ends or a dial fails. A zero
+/// field (or `Some(0)`) means the library's default, which
+/// [`Reconnect::default`] spells out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reconnect {
+    /// A session that runs this long is stable: it clears the failures, and
+    /// from then on the circuit never opens.
+    pub stable_after: Duration,
+    /// Failures (failed dials, or sessions shorter than `stable_after`)
+    /// before any stable session that open the circuit; `None` never opens
+    /// it.
+    pub circuit_failures: Option<u32>,
+    /// How long an open circuit waits before dialing again.
+    pub circuit_open_for: Duration,
+    /// The longest wait between redials once a session has been stable.
+    /// The first five redials wait 1 s, then 2 s, 4 s and so on up to this.
+    pub max_delay_after_stable: Duration,
+}
+
+impl Default for Reconnect {
+    fn default() -> Self {
+        Self {
+            stable_after: Duration::from_secs(30),
+            circuit_failures: Some(5),
+            circuit_open_for: Duration::from_secs(300),
+            max_delay_after_stable: Duration::from_secs(5),
+        }
+    }
 }
 
 /// A hold's state.
