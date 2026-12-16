@@ -66,9 +66,10 @@ reeflow = { git = "https://github.com/reetmlabs/reeframe-reeflow-sdk", tag = "vX
    sums and signature, from this repository's releases (with `curl`) and
    checks it the same way.
 
-Until the first release, a crate version pins no hash and embeds no key, so
-it downloads nothing, and an archive needs `REEFLOW_SDK_PUBKEY=file`, the
-public key that signed it.
+The release key is `reeflow-sdk.pub` (key id 3C1CB4F55358D043), embedded in
+reeflow-sys. `REEFLOW_SDK_PUBKEY=file` checks an archive against another
+key instead. Until the first release, a crate version pins no hash, so it
+downloads nothing.
 
 **Offline and vendored builds.** Keep the archive, `SHA256SUMS` and
 `SHA256SUMS.minisig` in your own repository or mirror, and point

@@ -31,13 +31,17 @@ REEFLOW_SDK_PUBKEY=$pub cargo test --locked -q -p reeflow-sys
 # A well-formed minisign key that signed nothing here.
 python3 -c 'import base64,os; print(base64.b64encode(b"Ed" + os.urandom(40)).decode())' > "$work/other.pub"
 expect_refused() {
-  if REEFLOW_SDK_PUBKEY=$1 cargo build --locked -q -p reeflow-sys 2> "$work/err"; then
+  # An empty key leaves REEFLOW_SDK_PUBKEY unset: the embedded key checks.
+  if env ${1:+REEFLOW_SDK_PUBKEY=$1} cargo build --locked -q -p reeflow-sys 2> "$work/err"; then
     echo "reeflow-sys built from $2"; exit 1
   fi
   grep -q "$3" "$work/err" || { cat "$work/err"; echo "refused $2 for another reason"; exit 1; }
   echo "refused: $2"
 }
 expect_refused "$work/other.pub" "an archive checked with another key" "signature does not verify"
+if ! cmp -s "$pub" reeflow-sdk.pub; then
+  expect_refused "" "an archive not signed with the release key" "signature does not verify"
+fi
 cp "$work/arc/SHA256SUMS" "$work/SHA256SUMS.good"
 sed -i 's/^./0/' "$work/arc/SHA256SUMS"
 expect_refused "$pub" "changed SHA256SUMS" "signature does not verify"
