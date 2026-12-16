@@ -32,6 +32,11 @@ jobs:
       - run: cargo clippy --locked --workspace --lib -- -D warnings
       - run: cargo doc --locked --no-deps
       - run: bash -n scripts/test.sh reeflow-sys/generate.sh
+      - name: The embedded key is reeflow-sdk.pub
+        run: |
+          key=$(sed -n 2p reeflow-sdk.pub)
+          grep -qF "const PUBLIC_KEY: &str = \"$key\";" reeflow-sys/build.rs \
+            || { echo "::error::PUBLIC_KEY in reeflow-sys/build.rs is not the key in reeflow-sdk.pub"; exit 1; }
 
   licences:
     runs-on: ubuntu-24.04
