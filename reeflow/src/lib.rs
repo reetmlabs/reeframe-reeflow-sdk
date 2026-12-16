@@ -40,8 +40,8 @@ pub use recorder::{
 };
 pub use rtsp::{PathAccess, RtspConfig, RtspHosts, RtspServer};
 pub use stream::{
-    Feed, FeedConfig, Frame, Hold, HoldState, ImageFormat, Picture, PixelFormat, Stream, Tap,
-    TapItem,
+    Feed, FeedConfig, Frame, Hold, HoldState, ImageFormat, Picture, PixelFormat, Reconnect, Stream,
+    Tap, TapItem,
 };
 pub use webrtc::{
     Chunk, IceServer, Lowest, OfferError, PlayEvent, PlayEventKind, PlayKind, PlayRequest, Quality,
@@ -187,7 +187,7 @@ pub fn api_version() -> u32 {
 }
 
 /// The SDK release and the commit it was built from, such as
-/// `"0.1.0 (3469a60)"`.
+/// `"0.2.0 (3469a60)"`.
 pub fn version() -> String {
     // SAFETY: a static NUL-terminated string.
     unsafe { text(sys::rf_version()) }.unwrap_or_default()

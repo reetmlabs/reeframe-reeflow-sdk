@@ -10,13 +10,14 @@ use std::time::Duration;
 
 use common::{REFUSING, counter, wait_for};
 use reeflow::{
-    Engine, EngineConfig, ErrorKind, FeedConfig, HoldState, ImageFormat, LogLevel, Stream,
+    Engine, EngineConfig, ErrorKind, FeedConfig, HoldState, ImageFormat, LogLevel, Reconnect,
+    Stream,
 };
 
 #[test]
 fn engine_streams_holds_taps_feeds_and_snapshots() {
     assert_eq!(reeflow::api_version(), reeflow_sys::RF_API_VERSION);
-    assert!(reeflow::version().starts_with("0.1."));
+    assert!(reeflow::version().starts_with("0.2."));
 
     let (log_dropped, guard) = counter();
     let engine = Engine::new(EngineConfig {
@@ -55,6 +56,26 @@ fn engine_streams_holds_taps_feeds_and_snapshots() {
     let unnamed = Stream::open(&engine, None, &[REFUSING]).unwrap();
     cam.set_source("rtsp://127.0.0.1:2/cam").unwrap();
     assert_eq!(cam.restart().unwrap(), 0);
+
+    // Reconnect limits: the defaults, then what was set, read back.
+    assert_eq!(cam.reconnect().unwrap(), Reconnect::default());
+    let set = Reconnect {
+        stable_after: Duration::from_secs(3),
+        circuit_failures: None,
+        max_delay_after_stable: Duration::from_secs(8),
+        ..Reconnect::default()
+    };
+    cam.set_reconnect(set).unwrap();
+    assert_eq!(cam.reconnect().unwrap(), set);
+    // Zero fields keep the defaults.
+    cam.set_reconnect(Reconnect {
+        stable_after: Duration::ZERO,
+        circuit_failures: Some(0),
+        circuit_open_for: Duration::ZERO,
+        max_delay_after_stable: Duration::ZERO,
+    })
+    .unwrap();
+    assert_eq!(cam.reconnect().unwrap(), Reconnect::default());
 
     // A hold reports Connecting, then Down with a reason; dropping it
     // drops its closure once, and nothing comes after.
