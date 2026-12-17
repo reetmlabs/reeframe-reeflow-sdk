@@ -117,6 +117,5 @@ header.
 - The crates in this repository: MIT OR Apache-2.0, at your option
   (`LICENSE-MIT`, `LICENSE-APACHE`).
 - The prebuilt SDK: the SDK licence in each release archive, with the
-  third-party licences beside it. `LICENSE-SDK-DRAFT.md` is a draft of that
-  licence, pending review by counsel, and is not in force.
+  third-party licences beside it. `LICENSE-SDK.md` is that licence.
 - `NOTICE`: notices for the SDK library.

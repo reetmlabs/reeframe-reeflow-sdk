@@ -8,8 +8,7 @@ and LICENSE-APACHE.
 The prebuilt SDK in this repository's releases (libreeflow and the
 libraries beside it) is licensed under the SDK licence shipped in each
 release archive, with its own NOTICE, THIRD_PARTY.md and LICENSES/ for the
-third-party components inside it. LICENSE-SDK-DRAFT.md here is a draft of
-that licence and is not in force.
+third-party components inside it. LICENSE-SDK.md here is that licence.
 
 The following notice applies to the SDK library (libreeflow):
 

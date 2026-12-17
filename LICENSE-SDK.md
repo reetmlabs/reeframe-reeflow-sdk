@@ -1,9 +1,5 @@
-# DRAFT: reeflow SDK Licence
+# reeflow SDK Licence
 
-> **DRAFT, NOT IN FORCE.** This text is pending review by counsel. It is not
-> legal advice and grants nothing until it has been reviewed and adopted.
-> No SDK release is published under it before then. Open points for counsel
-> are marked **[Counsel]**.
 
 Copyright 2026 Mohammad Armoun. All rights reserved.
 
@@ -32,8 +28,6 @@ non-exclusive, royalty-free licence to:
    that You keep this licence, `NOTICE`, `THIRD_PARTY.md` and the `LICENSES/`
    directory with it.
 
-**[Counsel]** Whether to allow redistribution "alone", or only as part of
-Host Software.
 
 ## 3. Restrictions
 
@@ -67,12 +61,8 @@ section 3:
 
 The complete corresponding source of the LGPL libraries, as built for each
 SDK release, and the scripts used to build them, are published as a release
-asset beside that release. **[Counsel]** Whether to also include a written
-offer valid for three years.
+asset beside that release.
 
-**[Counsel]** Confirm that section 4 meets LGPL 2.1 section 6 and LGPL 3
-section 4 (FFmpeg is "version 2.1 or later"), and whether the carve-out must
-also cover the other Third-Party Components.
 
 ## 5. Third-Party Components
 
@@ -92,7 +82,6 @@ IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR
 OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SDK OR ITS USE.
 
-**[Counsel]** Jurisdiction-specific limits on disclaimers (consumer law).
 
 ## 8. Termination
 
@@ -101,11 +90,8 @@ within 30 days of notice. Copies of Host Software that You distributed in
 compliance before then stay licensed to their recipients. Sections 4 to 7
 survive termination.
 
-## 9. Governing law
 
-**[Counsel]** Governing law and venue.
-
-## 10. Versions
+## 9. Versions
 
 The copyright holder may publish new versions of this licence. Each SDK
 release is licensed under the version shipped with it.
