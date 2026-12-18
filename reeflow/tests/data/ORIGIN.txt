@@ -1,0 +1,8 @@
+bars-320x180.h264: 50 frames of GStreamer videotestsrc SMPTE bars, 320x180,
+25 fps, a keyframe every 25 frames, encoded by Cisco OpenH264 (BSD-2-Clause)
+through GStreamer openh264enc. Synthetic content only, no camera footage.
+
+gst-launch-1.0 videotestsrc pattern=smpte num-buffers=50 \
+  ! video/x-raw,width=320,height=180,framerate=25/1 \
+  ! openh264enc bitrate=100000 gop-size=25 rate-control=bitrate enable-frame-skip=false qp-min=10 qp-max=51 \
+  ! h264parse ! video/x-h264,stream-format=byte-stream,alignment=au ! filesink location=bars-320x180.h264
