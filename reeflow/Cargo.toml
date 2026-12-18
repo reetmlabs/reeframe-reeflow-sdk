@@ -1,6 +1,6 @@
 [package]
 name = "reeflow"
-description = "The reeflow SDK for Rust hosts: streams, RTSP and WebRTC serving, recording, taps and decoded feeds"
+description = "The reeflow SDK for Rust hosts: streams, RTSP and WebRTC serving, recording, taps, decoded feeds and MP4 files"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

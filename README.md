@@ -2,8 +2,9 @@
 
 reeflow is a video engine for camera systems. It pulls camera streams over
 RTSP, serves them again over RTSP and WebRTC, records them, and hands the
-host taps of the encoded video and decoded pictures. It ships as a prebuilt,
-signed Linux library with a C interface, `libreeflow`.
+host taps of the encoded video and decoded pictures. It also exports,
+clips and encodes MP4 files (transcode, overlay, merge). It ships as a
+prebuilt, signed Linux library with a C interface, `libreeflow`.
 
 This repository holds:
 
@@ -14,9 +15,14 @@ This repository holds:
 | Crate | What it is |
 |---|---|
 | `reeflow-sys` | Raw bindings to `reeflow.h`, and the build script that finds, verifies and links libreeflow |
-| `reeflow` | The safe layer: `Engine`, `Stream` (hold, tap, feed, snapshot), `RtspServer`, `Recorder`, `WebRtc` |
+| `reeflow` | The safe layer: `Engine`, `Stream` (hold, tap, feed, snapshot), `RtspServer`, `Recorder`, `WebRtc`; MP4 files (`mp4_inspect`, `mp4_export`, `mp4_write_clip`, `encode_files`), `encode_image`, and `TestCamera` for host tests |
 
-There is no release yet. The crates are not on crates.io yet.
+The crates are not on crates.io yet.
+
+H.264 encoding (`rf_encode_files`) runs on a GPU encoder (VA-API or NVENC)
+when one opens, else on Cisco's OpenH264, which the SDK never ships: the
+host downloads Cisco's binary and names it with `rf_openh264_set_path` or
+the `REEFLOW_OPENH264` variable. AV1 encoding needs nothing extra.
 
 ## What a release contains
 
