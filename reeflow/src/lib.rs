@@ -6,7 +6,12 @@
 //!   │          └──────> Recorder::record, served by RtspServer and WebRtc
 //!   ├──> RtspServer (accept, path rule, Digest passwords)
 //!   ├──> Recorder   (Chunk paths, events)
-//!   └──> WebRtc     (resolve, playback and talk permits, offers)
+//!   ├──> WebRtc     (resolve, playback and talk permits, offers)
+//!   └──> TestCamera (an MP4 over RTSP, for host tests)
+//!
+//! files: mp4_inspect, mp4_export, mp4_write_clip (from taps' access
+//!        units), encode_files (transcode, overlay, merge), video_size,
+//!        encode_image (thumbnails), h264_encoder
 //! ```
 //!
 //! - **Handles:** every handle frees its C object on drop. A drop waits
@@ -27,6 +32,7 @@ use reeflow_sys as sys;
 
 mod callback;
 mod engine;
+mod files;
 mod recorder;
 mod rtsp;
 mod stream;
@@ -34,6 +40,11 @@ mod webrtc;
 
 pub use callback::Completion;
 pub use engine::{Engine, EngineConfig, LogLevel};
+pub use files::{
+    Anchor, ClipFrame, Codec, EncodeJob, ExportPiece, FileError, FileInfo, Mp4Info, Overlay, Speed,
+    TestCamera, encode_files, encode_image, h264_encoder, mp4_export, mp4_inspect, mp4_write_clip,
+    set_openh264_path, video_size,
+};
 pub use recorder::{
     GapCause, Recorder, RecorderConfig, RecorderEvent, RecorderHosts, Recording, Recovery,
     recover_chunk,

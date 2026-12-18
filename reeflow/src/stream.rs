@@ -197,10 +197,7 @@ impl Stream {
     ) -> Result<Completion<Result<Vec<u8>>>> {
         let (tx, rx) = completion();
         let user = into_user(std::sync::Mutex::new(tx));
-        let (format, quality) = match format {
-            ImageFormat::Jpeg { quality } => (sys::RF_IMAGE_JPEG, u32::from(quality)),
-            ImageFormat::Png => (sys::RF_IMAGE_PNG, 0),
-        };
+        let (format, quality) = format.raw();
         type Tx = std::sync::Mutex<Sender<Result<Vec<u8>>>>;
         // SAFETY: a live handle; `user` is a `Tx` that `destroy::<Tx>` frees.
         let r = check(unsafe {
@@ -382,7 +379,7 @@ unsafe extern "C" fn on_tap<F: Fn(TapItem<'_>)>(
 
 /// # Safety
 /// `data` is NULL with `len` 0, or valid for `len` bytes for `'a`.
-unsafe fn bytes<'a>(data: *const u8, len: usize) -> &'a [u8] {
+pub(crate) unsafe fn bytes<'a>(data: *const u8, len: usize) -> &'a [u8] {
     if data.is_null() || len == 0 {
         return &[];
     }
@@ -410,7 +407,7 @@ pub enum PixelFormat {
 }
 
 impl PixelFormat {
-    fn raw(self) -> u32 {
+    pub(crate) fn raw(self) -> u32 {
         match self {
             Self::Gray8 => sys::RF_PIXEL_GRAY8,
             Self::Rgb24 => sys::RF_PIXEL_RGB24,
@@ -500,6 +497,16 @@ pub enum ImageFormat {
     },
     /// PNG, lossless.
     Png,
+}
+
+impl ImageFormat {
+    /// The `RF_IMAGE_*` code and the quality.
+    pub(crate) fn raw(self) -> (u32, u32) {
+        match self {
+            Self::Jpeg { quality } => (sys::RF_IMAGE_JPEG, u32::from(quality)),
+            Self::Png => (sys::RF_IMAGE_PNG, 0),
+        }
+    }
 }
 
 unsafe extern "C" fn on_snapshot(

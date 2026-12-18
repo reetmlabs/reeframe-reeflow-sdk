@@ -17,7 +17,7 @@ use reeflow::{
 #[test]
 fn engine_streams_holds_taps_feeds_and_snapshots() {
     assert_eq!(reeflow::api_version(), reeflow_sys::RF_API_VERSION);
-    assert!(reeflow::version().starts_with("0.2."));
+    assert!(reeflow::version().starts_with("0.3."));
 
     let (log_dropped, guard) = counter();
     let engine = Engine::new(EngineConfig {

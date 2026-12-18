@@ -47,20 +47,23 @@ jobs:
           tool: cargo-deny@0.22.2
       - run: cargo deny --locked check licenses bans sources
 
-  # The tests against the latest release, verified with the release key in
-  # reeflow-sdk.pub. Skipped until both exist.
+  # The tests against the release these crates wrap (the workspace version),
+  # verified with the release key in reeflow-sdk.pub. Skipped until both
+  # exist: crates for a new API are tested against the library before its
+  # release, and the release job tests them against the signed archive.
   test:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Latest release
+      - name: The release for this version
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2> /dev/null || true)
-          if [ -z "$tag" ] || [ ! -f reeflow-sdk.pub ]; then
-            echo "::notice::no release or no reeflow-sdk.pub yet; tests against a release skipped"
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          tag=v$version
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || [ ! -f reeflow-sdk.pub ]; then
+            echo "::notice::no release $tag or no reeflow-sdk.pub yet; tests against a release skipped"
             exit 0
           fi
           mkdir -p "$RUNNER_TEMP/sdk"

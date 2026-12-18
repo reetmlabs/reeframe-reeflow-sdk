@@ -1,6 +1,6 @@
 [package]
 name = "reeflow"
-description = "The reeflow SDK for Rust hosts: streams, RTSP and WebRTC serving, recording, taps and decoded feeds"
+description = "The reeflow SDK for Rust hosts: streams, RTSP and WebRTC serving, recording, taps, decoded feeds and MP4 files"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-reeflow-sys = { path = "../reeflow-sys", version = "0.2.0" }
+reeflow-sys = { path = "../reeflow-sys", version = "0.3.0" }
 
 [lints]
 workspace = true
