@@ -49,8 +49,8 @@ jobs:
 
   # The tests against the release these crates wrap (the workspace version),
   # verified with the release key in reeflow-sdk.pub. Skipped until both
-  # exist: crates for a new API are tested against an unreleased build in
-  # the release job and in the private repository's CI.
+  # exist: crates for a new API are tested against the library before its
+  # release, and the release job tests them against the signed archive.
   test:
     runs-on: ubuntu-24.04
     steps:
