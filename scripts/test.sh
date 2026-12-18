@@ -43,7 +43,8 @@ if ! cmp -s "$pub" reeflow-sdk.pub; then
   expect_refused "" "an archive not signed with the release key" "signature does not verify"
 fi
 cp "$work/arc/SHA256SUMS" "$work/SHA256SUMS.good"
-sed -i 's/^./0/' "$work/arc/SHA256SUMS"
+# Always a different first digit, whatever the hash starts with.
+sed -i -e 's/^0/1/' -e 't' -e 's/^./0/' "$work/arc/SHA256SUMS"
 expect_refused "$pub" "changed SHA256SUMS" "signature does not verify"
 cp "$work/SHA256SUMS.good" "$work/arc/SHA256SUMS"
 echo extra >> "$REEFLOW_SDK_ARCHIVE"
