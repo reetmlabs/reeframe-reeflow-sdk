@@ -25,7 +25,7 @@ fn the_library_answers_with_the_header_api_version() {
     assert_eq!(api, reeflow_sys::RF_API_VERSION);
     // SAFETY: a static NUL-terminated string, never freed.
     let version = unsafe { CStr::from_ptr(reeflow_sys::rf_version()) };
-    assert!(version.to_str().unwrap().starts_with("0.3."), "{version:?}");
+    assert!(version.to_str().unwrap().starts_with("0.4."), "{version:?}");
 }
 
 #[test]
