@@ -11,8 +11,9 @@
 //!                            and SHA256SUMS.minisig beside it (or
 //!                            REEFLOW_SDK_SUMS=file), the signature checked
 //!                            with the release key, the archive's hash
-//!                            checked against SHA256SUMS and the hash this
-//!                            crate version pins, then extracted to OUT_DIR
+//!                            checked against SHA256SUMS (and the hash this
+//!                            crate version pins, for its own version), then
+//!                            extracted to OUT_DIR
 //! DOCS_RS                    nothing is linked
 //! ```
 //!
@@ -145,7 +146,8 @@ fn download(target: &str) -> Result<PathBuf, String> {
 }
 
 /// The archive is the one SHA256SUMS names, SHA256SUMS is signed by the
-/// release key, and the hash is the pinned one when this version pins one.
+/// release key, and the hash is the pinned one when the archive is of the
+/// SDK version this crate version pins.
 fn verify(archive: &Path) -> Result<(), String> {
     let name = archive
         .file_name()
@@ -182,8 +184,11 @@ fn verify(archive: &Path) -> Result<(), String> {
             "{name}: SHA-256 {actual}, SHA256SUMS says {listed}"
         ));
     }
+    // The pin is for this version's archive. An archive of another version,
+    // such as a newer release a host tests, is checked by its signature.
     let target = env::var("TARGET").unwrap_or_default();
-    if let Some((_, pinned)) = PINNED.iter().find(|(t, _)| *t == target)
+    if name == format!("reeflow-sdk-{SDK_VERSION}-{target}.tar.xz")
+        && let Some((_, pinned)) = PINNED.iter().find(|(t, _)| *t == target)
         && actual != *pinned
     {
         return Err(format!(
