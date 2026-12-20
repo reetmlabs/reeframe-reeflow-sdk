@@ -121,6 +121,16 @@ impl Stream {
         Ok(Hold { raw })
     }
 
+    /// The WebRTC and RTSP sessions playing the stream now (API 0.4). The
+    /// host's own uses (holds, taps, feeds, recordings) don't count, so a
+    /// stream opened for WebRTC can be closed once both are 0.
+    pub fn viewers(&self) -> Result<Viewers> {
+        let (mut webrtc, mut rtsp) = (0, 0);
+        // SAFETY: a live stream; both are writable.
+        check(unsafe { sys::rf_stream_viewers(self.raw, &mut webrtc, &mut rtsp) })?;
+        Ok(Viewers { webrtc, rtsp })
+    }
+
     /// Taps the stream's video: every access unit, in order, from the next
     /// keyframe. `queue_bytes` (0: 16 MiB) bounds what waits for the
     /// closure; past it units are dropped up to a keyframe
@@ -385,6 +395,15 @@ pub(crate) unsafe fn bytes<'a>(data: *const u8, len: usize) -> &'a [u8] {
     }
     // SAFETY: the caller's promise.
     unsafe { std::slice::from_raw_parts(data, len) }
+}
+
+/// Who plays a stream: sessions, each counted once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Viewers {
+    /// WebRTC sessions.
+    pub webrtc: u32,
+    /// RTSP sessions.
+    pub rtsp: u32,
 }
 
 /// A stream tapped; dropping it removes the tap.

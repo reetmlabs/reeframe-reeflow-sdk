@@ -36,6 +36,7 @@ mod files;
 mod recorder;
 mod rtsp;
 mod stream;
+mod viewer;
 mod webrtc;
 
 pub use callback::Completion;
@@ -52,8 +53,9 @@ pub use recorder::{
 pub use rtsp::{PathAccess, RtspConfig, RtspHosts, RtspServer};
 pub use stream::{
     Feed, FeedConfig, Frame, Hold, HoldState, ImageFormat, Picture, PixelFormat, Reconnect, Stream,
-    Tap, TapItem,
+    Tap, TapItem, Viewers,
 };
+pub use viewer::{EndReason, IndexEntry, LiveQuality, Reply, TestViewer, ViewerEvent};
 pub use webrtc::{
     Chunk, IceServer, Lowest, OfferError, PlayEvent, PlayEventKind, PlayKind, PlayRequest, Quality,
     TalkEvent, TalkEventKind, WebRtc, WebRtcConfig, WebRtcHosts, Who, WhoKind,
