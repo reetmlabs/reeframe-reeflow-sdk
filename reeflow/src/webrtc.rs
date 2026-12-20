@@ -18,7 +18,10 @@ use crate::{Error, ErrorKind, Result, borrowed, check, cstring, text, write_c};
 pub struct WebRtcConfig {
     /// UDP address for media, such as "0.0.0.0:8555"; port 0 picks one.
     pub bind: String,
-    /// Address announced as the host candidate; `None`: the bound one.
+    /// Address announced as the host candidate: an IP, such as "10.0.0.5",
+    /// with the bound port (SDK 0.3.1 and newer), or IP:port, such as
+    /// "203.0.113.7:40000" (a port forwarded to the bound one). `None`
+    /// announces the bound address.
     pub announce: Option<String>,
     /// Sessions at once; 0 gives 64.
     pub max_sessions: u32,
