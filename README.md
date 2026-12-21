@@ -15,7 +15,7 @@ This repository holds:
 | Crate | What it is |
 |---|---|
 | `reeflow-sys` | Raw bindings to `reeflow.h`, and the build script that finds, verifies and links libreeflow |
-| `reeflow` | The safe layer: `Engine`, `Stream` (hold, tap, feed, snapshot, viewers), `RtspServer`, `Recorder`, `WebRtc`; MP4 files (`mp4_inspect`, `mp4_export`, `mp4_write_clip`, `encode_files`), `encode_image`, and `TestCamera` and `TestViewer` (a WebRTC client) for host tests |
+| `reeflow` | The safe layer: `Engine`, `Stream` (hold, tap, feed, snapshot, viewers), `RtspServer`, `Recorder`, `WebRtc` (with live viewing events for the host's log); MP4 files (`mp4_inspect`, `mp4_export`, `mp4_write_clip`, `encode_files`), `encode_image`, and `TestCamera` and `TestViewer` (a WebRTC client) for host tests |
 
 The crates are not on crates.io yet.
 
