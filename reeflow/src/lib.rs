@@ -57,8 +57,9 @@ pub use stream::{
 };
 pub use viewer::{EndReason, IndexEntry, LiveQuality, Reply, TestViewer, ViewerEvent};
 pub use webrtc::{
-    Chunk, IceServer, Lowest, OfferError, PlayEvent, PlayEventKind, PlayKind, PlayRequest, Quality,
-    TalkEvent, TalkEventKind, WebRtc, WebRtcConfig, WebRtcHosts, Who, WhoKind,
+    Chunk, IceServer, LiveEvent, LiveEventKind, Lowest, OfferError, PlayEvent, PlayEventKind,
+    PlayKind, PlayRequest, Quality, TalkEvent, TalkEventKind, WebRtc, WebRtcConfig, WebRtcHosts,
+    Who, WhoKind,
 };
 
 /// What went wrong, from the C interface's `RF_E_*` codes.
