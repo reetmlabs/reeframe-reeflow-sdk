@@ -158,6 +158,36 @@ pub struct TalkEvent {
     pub why: Option<String>,
 }
 
+/// A live viewing event's kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LiveEventKind {
+    /// A mid of the session started playing the camera.
+    Started,
+    /// It stopped.
+    Ended,
+}
+
+/// Live viewing, for the host's log (API 0.5): one started and one ended
+/// per mid that plays a camera. Quality switches give none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LiveEvent {
+    /// What happened.
+    pub kind: LiveEventKind,
+    /// The WebRTC session: the engine's id (as [`Stream::viewers`] counts
+    /// it) and the offer's session id.
+    pub who: Option<Who>,
+    /// The camera.
+    pub camera: String,
+    /// The session's transceiver that plays it.
+    pub mid: String,
+    /// What the viewer asked for at the start (main when the camera has
+    /// main only).
+    pub quality: Quality,
+    /// Why it ended: "stopped" (live stop), "replaced" (a new live start on
+    /// the mid), "stream_stopped" or "session_ended". `None` when started.
+    pub why: Option<String>,
+}
+
 /// A Chunk for the catalog: its file and the Unix time of its first frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Chunk {
@@ -174,6 +204,7 @@ type CatalogFn = Box<dyn Fn(&str, i64, i64) -> Vec<Chunk> + Send + Sync>;
 type TalkPermitFn = Box<dyn Fn(&Who, &str) -> Option<String> + Send + Sync>;
 type TalkEventFn = Box<dyn Fn(&TalkEvent) + Send + Sync>;
 type EndedFn = Box<dyn Fn(&str, &str) + Send + Sync>;
+type LiveEventFn = Box<dyn Fn(&LiveEvent) + Send + Sync>;
 
 /// The host's side of the server; each may be `None`. They run on engine
 /// threads.
@@ -196,6 +227,9 @@ pub struct WebRtcHosts {
     pub talk_event: Option<TalkEventFn>,
     /// A session the engine ended: its id and why.
     pub ended: Option<EndedFn>,
+    /// Live viewing events. They run on the session's thread: return
+    /// quickly.
+    pub live_event: Option<LiveEventFn>,
 }
 
 impl std::fmt::Debug for WebRtcHosts {
@@ -205,6 +239,7 @@ impl std::fmt::Debug for WebRtcHosts {
             .field("play_permit", &self.play_permit.is_some())
             .field("catalog", &self.catalog.is_some())
             .field("talk_permit", &self.talk_permit.is_some())
+            .field("live_event", &self.live_event.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -393,6 +428,35 @@ unsafe extern "C" fn on_talk_event(user: *mut c_void, e: *const sys::rf_talk_eve
     guard((), || f(&event));
 }
 
+unsafe extern "C" fn on_live_event(user: *mut c_void, e: *const sys::rf_live_event) {
+    // SAFETY: `user` is the server's hosts; `e` is valid for the call.
+    let (h, e) = unsafe { (get::<Hosts>(user), e.as_ref()) };
+    let (Some(f), Some(e)) = (&h.hosts.live_event, e) else {
+        return;
+    };
+    let event = LiveEvent {
+        kind: if e.kind == sys::RF_LIVE_ENDED {
+            LiveEventKind::Ended
+        } else {
+            LiveEventKind::Started
+        },
+        // SAFETY: valid for the call.
+        who: unsafe { who(e.who) },
+        // SAFETY: valid for the call.
+        camera: unsafe { borrowed(e.camera) }.into_owned(),
+        // SAFETY: valid for the call.
+        mid: unsafe { borrowed(e.mid) }.into_owned(),
+        quality: if e.quality == sys::RF_QUALITY_SUB {
+            Quality::Sub
+        } else {
+            Quality::Main
+        },
+        // SAFETY: valid for the call.
+        why: unsafe { text(e.why) },
+    };
+    guard((), || f(&event));
+}
+
 unsafe extern "C" fn on_ended(user: *mut c_void, session: *const c_char, reason: *const c_char) {
     // SAFETY: `user` is the server's hosts; the strings are borrowed.
     let (h, session, reason) = unsafe { (get::<Hosts>(user), borrowed(session), borrowed(reason)) };
@@ -507,6 +571,7 @@ impl WebRtc {
             talk_event: Some(on_talk_event),
             ended: Some(on_ended),
             user,
+            live_event: Some(on_live_event),
             destroy: Some(destroy::<Hosts>),
         };
         let mut raw = ptr::null_mut();
