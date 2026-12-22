@@ -52,7 +52,7 @@ const PINNED: &[(&str, &str)] = &[(
 
 /// The API version the bindings were generated for.
 const API_MAJOR: u32 = 0;
-const API_MINOR: u32 = 4;
+const API_MINOR: u32 = 5;
 
 fn main() {
     for var in [
