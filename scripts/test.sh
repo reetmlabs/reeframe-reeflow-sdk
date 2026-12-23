@@ -57,11 +57,15 @@ src, n = re.subn(r"const PINNED: &\[\(&str, &str\)\] = &\[.*?\];", pin, open(pat
 assert n == 1, "no PINNED in build.rs"
 open(path, "w").write(src)
 EOF
-pinned=$work/pinned/Cargo.toml
-REEFLOW_SDK_PUBKEY=$pub cargo build --locked -q --manifest-path "$pinned" -p reeflow-sys
+# Its own build tree: in a shared one, cargo can take the builds below for
+# these and skip their build script.
+pinned_build() {
+  CARGO_TARGET_DIR=$work/pinned/target cargo build --locked -q --manifest-path "$work/pinned/Cargo.toml" -p reeflow-sys
+}
+REEFLOW_SDK_PUBKEY=$pub pinned_build
 echo "built: an archive from another signer, whatever the pin"
 if cmp -s "$pub" reeflow-sdk.pub; then
-  if cargo build --locked -q --manifest-path "$pinned" -p reeflow-sys 2> "$work/err"; then
+  if pinned_build 2> "$work/err"; then
     echo "reeflow-sys built from an archive its pin does not match"; exit 1
   fi
   grep -q "this crate version pins" "$work/err" || { cat "$work/err"; echo "refused the unpinned archive for another reason"; exit 1; }
