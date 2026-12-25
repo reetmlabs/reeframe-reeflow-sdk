@@ -11,14 +11,19 @@
 //!                            and SHA256SUMS.minisig beside it (or
 //!                            REEFLOW_SDK_SUMS=file), the signature checked
 //!                            with the release key, the archive's hash
-//!                            checked against SHA256SUMS and the hash this
-//!                            crate version pins, then extracted to OUT_DIR
+//!                            checked against SHA256SUMS and (with the
+//!                            release key) the hash this crate version
+//!                            pins, then extracted to OUT_DIR
 //! DOCS_RS                    nothing is linked
 //! ```
 //!
 //! An archive's signature is checked against the release key embedded here
-//! (the same as `reeflow-sdk.pub`), or `REEFLOW_SDK_PUBKEY` when set. Until
-//! the first release the crate pins no hash, so it downloads nothing.
+//! (the same as `reeflow-sdk.pub`), or `REEFLOW_SDK_PUBKEY` when set. The
+//! pinned hash is for the release signed with the embedded key: a download
+//! and an archive checked with the embedded key must match it, while an
+//! archive checked with `REEFLOW_SDK_PUBKEY` comes from another signer and
+//! is not held to it. Until the first release the crate pins no hash, so it
+//! downloads nothing.
 //! Offline and vendored builds set REEFLOW_SDK_ARCHIVE or REEFLOW_SDK_DIR.
 //!
 //! It sets `DEP_REEFLOW_LIB` (the directory holding libreeflow and the
@@ -103,7 +108,7 @@ fn sdk_dir() -> Result<PathBuf, String> {
     if let Some(archive) = env::var_os("REEFLOW_SDK_ARCHIVE") {
         let archive = PathBuf::from(archive);
         println!("cargo:rerun-if-changed={}", archive.display());
-        verify(&archive)?;
+        verify(&archive, false)?;
         let dir = extract(&archive)?;
         check_sdk(&dir)?;
         return Ok(dir);
@@ -111,7 +116,7 @@ fn sdk_dir() -> Result<PathBuf, String> {
     let target = env::var("TARGET").unwrap_or_default();
     if PINNED.iter().any(|(t, _)| *t == target) {
         let archive = download(&target)?;
-        verify(&archive)?;
+        verify(&archive, true)?;
         let dir = extract(&archive)?;
         check_sdk(&dir)?;
         return Ok(dir);
@@ -148,8 +153,10 @@ fn download(target: &str) -> Result<PathBuf, String> {
 }
 
 /// The archive is the one SHA256SUMS names, SHA256SUMS is signed by the
-/// release key, and the hash is the pinned one when this version pins one.
-fn verify(archive: &Path) -> Result<(), String> {
+/// release key, and the hash is the pinned one when this version pins one
+/// and the archive is the release's: `downloaded`, or checked with the
+/// embedded key.
+fn verify(archive: &Path, downloaded: bool) -> Result<(), String> {
     let name = archive
         .file_name()
         .and_then(|n| n.to_str())
@@ -162,7 +169,9 @@ fn verify(archive: &Path) -> Result<(), String> {
     sig_path.push(".minisig");
     let sig = String::from_utf8(read(Path::new(&sig_path))?)
         .map_err(|_| "SHA256SUMS.minisig is not text".to_string())?;
-    let key = match env::var_os("REEFLOW_SDK_PUBKEY") {
+    let other_key = env::var_os("REEFLOW_SDK_PUBKEY");
+    let pin = downloaded || other_key.is_none();
+    let key = match other_key {
         Some(path) => {
             let text = String::from_utf8(read(Path::new(&path))?)
                 .map_err(|_| "REEFLOW_SDK_PUBKEY is not text".to_string())?;
@@ -186,7 +195,8 @@ fn verify(archive: &Path) -> Result<(), String> {
         ));
     }
     let target = env::var("TARGET").unwrap_or_default();
-    if let Some((_, pinned)) = PINNED.iter().find(|(t, _)| *t == target)
+    if pin
+        && let Some((_, pinned)) = PINNED.iter().find(|(t, _)| *t == target)
         && actual != *pinned
     {
         return Err(format!(

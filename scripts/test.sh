@@ -42,6 +42,36 @@ expect_refused "$work/other.pub" "an archive checked with another key" "signatur
 if ! cmp -s "$pub" reeflow-sdk.pub; then
   expect_refused "" "an archive not signed with the release key" "signature does not verify"
 fi
+echo "== a pin the archive does not match"
+# A copy of the crates that pins another hash for this target. The pin
+# holds an archive checked with the embedded release key, not one checked
+# with REEFLOW_SDK_PUBKEY (another signer).
+mkdir "$work/pinned"
+cp -r Cargo.toml Cargo.lock rust-toolchain.toml reeflow-sdk.pub reeflow-sys reeflow "$work/pinned/"
+host=$(rustc -vV | sed -n 's/^host: //p')
+python3 - "$work/pinned/reeflow-sys/build.rs" "$host" <<'EOF'
+import re, sys
+path, host = sys.argv[1], sys.argv[2]
+pin = 'const PINNED: &[(&str, &str)] = &[("%s", "%s")];' % (host, "0" * 64)
+src, n = re.subn(r"const PINNED: &\[\(&str, &str\)\] = &\[.*?\];", pin, open(path).read(), flags=re.S)
+assert n == 1, "no PINNED in build.rs"
+open(path, "w").write(src)
+EOF
+# Its own build tree: in a shared one, cargo can take the builds below for
+# these and skip their build script.
+pinned_build() {
+  CARGO_TARGET_DIR=$work/pinned/target cargo build --locked -q --manifest-path "$work/pinned/Cargo.toml" -p reeflow-sys
+}
+REEFLOW_SDK_PUBKEY=$pub pinned_build
+echo "built: an archive from another signer, whatever the pin"
+if cmp -s "$pub" reeflow-sdk.pub; then
+  if pinned_build 2> "$work/err"; then
+    echo "reeflow-sys built from an archive its pin does not match"; exit 1
+  fi
+  grep -q "this crate version pins" "$work/err" || { cat "$work/err"; echo "refused the unpinned archive for another reason"; exit 1; }
+  echo "refused: an archive the pin does not match"
+fi
+
 cp "$work/arc/SHA256SUMS" "$work/SHA256SUMS.good"
 # Always a different first digit, whatever the hash starts with.
 sed -i -e 's/^0/1/' -e 't' -e 's/^./0/' "$work/arc/SHA256SUMS"
