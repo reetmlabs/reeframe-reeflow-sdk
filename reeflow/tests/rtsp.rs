@@ -1,6 +1,7 @@
 //! The RTSP server through the safe layer, plain RTSP over plain sockets: accept and
 //! path closures with the viewer's address, 404 and 401, the password
-//! closure asked for a Digest user, close_path, and the hosts dropped once.
+//! closure asked for a Digest user, Digest without qop only where a path
+//! allows it, close_path, and the hosts dropped once.
 
 mod common;
 
@@ -32,6 +33,35 @@ fn ask(s: &mut TcpStream, method: &str, port: u16, path: &str, extra: &str) -> (
     (code, text)
 }
 
+fn sha256_hex(text: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The status a DESCRIBE of `path` gets with a right Digest answer (user
+/// alice, password secret) without qop, as an RFC 2069 viewer sends it.
+fn rfc2069(s: &mut TcpStream, port: u16, path: &str) -> u16 {
+    let (code, text) = ask(s, "DESCRIBE", port, path, "");
+    assert_eq!(code, 401, "{text}");
+    let nonce = text
+        .split("nonce=\"")
+        .nth(1)
+        .and_then(|r| r.split('"').next())
+        .expect("a nonce in the challenge");
+    let uri = format!("rtsp://127.0.0.1:{port}/{path}");
+    let ha1 = sha256_hex("alice:reeflow:secret");
+    let ha2 = sha256_hex(&format!("DESCRIBE:{uri}"));
+    let response = sha256_hex(&format!("{ha1}:{nonce}:{ha2}"));
+    let auth = format!(
+        "Authorization: Digest username=\"alice\", realm=\"reeflow\", nonce=\"{nonce}\", \
+         uri=\"{uri}\", algorithm=SHA-256, response=\"{response}\"\r\n"
+    );
+    ask(s, "DESCRIBE", port, path, &auth).0
+}
+
 fn dial(port: u16) -> TcpStream {
     let s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
@@ -42,6 +72,7 @@ fn dial(port: u16) -> TcpStream {
 fn rtsp_server_closures_and_answers() {
     let engine = Engine::new(EngineConfig::default()).unwrap();
     let _site = Stream::open(&engine, Some("site1"), &[REFUSING]).unwrap();
+    let _legacy = Stream::open(&engine, Some("legacy1"), &[REFUSING]).unwrap();
 
     let refuse = Arc::new(AtomicBool::new(false));
     let peers = Arc::new(Mutex::new(Vec::<SocketAddr>::new()));
@@ -55,10 +86,10 @@ fn rtsp_server_closures_and_answers() {
         })),
         path: Some(Box::new(move |path, _peer| {
             let _ = &guard;
-            if path == "site1" {
-                PathAccess::Digest
-            } else {
-                PathAccess::NotServed
+            match path {
+                "site1" => PathAccess::Digest,
+                "legacy1" => PathAccess::DigestRfc2069,
+                _ => PathAccess::NotServed,
             }
         })),
         password: Some(Box::new(move |path, user| {
@@ -116,6 +147,11 @@ fn rtsp_server_closures_and_answers() {
             .iter()
             .any(|(p, u)| p == "site1" && u == "alice")
     );
+
+    // A right answer without qop (RFC 2069): refused on a Digest path, taken
+    // on a DigestRfc2069 one (its camera refuses, so not 200, but not 401).
+    assert_eq!(rfc2069(&mut s, port, "site1"), 401);
+    assert_ne!(rfc2069(&mut s, port, "legacy1"), 401);
 
     // Refused by address: closed without an answer.
     refuse.store(true, Ordering::SeqCst);
