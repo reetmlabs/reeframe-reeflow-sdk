@@ -76,8 +76,13 @@ pub enum PathAccess {
     NotServed,
     /// Served without authentication.
     Open,
-    /// Served to the Digest users [`RtspHosts::password`] knows.
+    /// Served to the Digest users [`RtspHosts::password`] knows. A viewer
+    /// that sends no `qop` (RFC 2069) is refused.
     Digest,
+    /// As [`PathAccess::Digest`], also taking viewers that send no `qop`
+    /// (RFC 2069), whose requests can be replayed within the nonce lifetime.
+    /// Only for a restream whose viewers need it.
+    DigestRfc2069,
 }
 
 type AcceptFn = Box<dyn Fn(SocketAddr) -> bool + Send + Sync>;
@@ -134,6 +139,7 @@ unsafe extern "C" fn on_path(user: *mut c_void, path: *const c_char, p: *const c
         PathAccess::NotServed => sys::RF_PATH_NOT_SERVED,
         PathAccess::Open => sys::RF_PATH_OPEN,
         PathAccess::Digest => sys::RF_PATH_DIGEST,
+        PathAccess::DigestRfc2069 => sys::RF_PATH_DIGEST_RFC2069,
     }
 }
 
