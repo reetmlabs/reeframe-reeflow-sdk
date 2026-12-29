@@ -50,7 +50,7 @@ pub use recorder::{
     GapCause, Recorder, RecorderConfig, RecorderEvent, RecorderHosts, Recording, Recovery,
     recover_chunk,
 };
-pub use rtsp::{PathAccess, RtspConfig, RtspHosts, RtspServer};
+pub use rtsp::{PathAccess, RtspConfig, RtspHosts, RtspServer, RtspTls};
 pub use stream::{
     Feed, FeedConfig, Frame, Hold, HoldState, ImageFormat, Picture, PixelFormat, Reconnect, Stream,
     Tap, TapItem, Viewers,
