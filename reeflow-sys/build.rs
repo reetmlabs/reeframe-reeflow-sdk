@@ -50,7 +50,10 @@ const SDK_VERSION: &str = "0.6.0";
 
 /// The SHA-256 of each platform's archive for the SDK version this crate
 /// version wraps: (target, hex). Empty until the first release.
-const PINNED: &[(&str, &str)] = &[];
+const PINNED: &[(&str, &str)] = &[(
+    "x86_64-unknown-linux-gnu",
+    "c6125aacffcb18522091384432c652c0963cbdd940f25377b137416f0426d30d",
+)];
 
 /// The API version the bindings were generated for.
 const API_MAJOR: u32 = 0;
