@@ -1,4 +1,4 @@
-//! The RTSP server through the safe layer, over plain sockets: accept and
+//! The RTSP server through the safe layer, plain RTSP over plain sockets: accept and
 //! path closures with the viewer's address, 404 and 401, the password
 //! closure asked for a Digest user, close_path, and the hosts dropped once.
 
@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use common::{REFUSING, counter};
 use reeflow::{
-    Engine, EngineConfig, ErrorKind, PathAccess, RtspConfig, RtspHosts, RtspServer, Stream,
+    Engine, EngineConfig, ErrorKind, PathAccess, RtspConfig, RtspHosts, RtspServer, RtspTls, Stream,
 };
 
 /// Sends one request; the status code, or 0 when the server closed.
@@ -81,7 +81,11 @@ fn rtsp_server_closures_and_answers() {
     .unwrap_err();
     assert_eq!(err.kind, ErrorKind::Io);
 
-    let server = RtspServer::serve(&engine, RtspConfig::default(), hosts).unwrap();
+    let config = RtspConfig {
+        tls: RtspTls::Plain,
+        ..RtspConfig::default()
+    };
+    let server = RtspServer::serve(&engine, config, hosts).unwrap();
     let port = server.port().unwrap();
     assert_ne!(port, 0);
 
