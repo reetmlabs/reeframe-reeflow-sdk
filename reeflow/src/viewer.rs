@@ -363,6 +363,39 @@ impl TestViewer {
         })
     }
 
+    /// Asks for `quality` on `mid` with a bitrate cap (API 0.7): the engine
+    /// keeps the mid on a stream whose measured bitrate fits under
+    /// `max_kbps` (`None`: no cap, `Some(0)` is refused). `Auto` asks for
+    /// main down to keyframes only on a very weak link. The answer comes as
+    /// a [`ViewerEvent::Reply`] of type `quality_state`.
+    pub fn quality_set(
+        &self,
+        mid: &str,
+        quality: LiveQuality,
+        max_kbps: Option<u32>,
+    ) -> Result<u32> {
+        let mid = cstring(mid)?;
+        let quality = match quality {
+            LiveQuality::Auto => sys::RF_QUALITY_AUTO,
+            LiveQuality::Main => sys::RF_QUALITY_MAIN,
+            LiveQuality::Sub => sys::RF_QUALITY_SUB,
+        };
+        let max_kbps = match max_kbps {
+            None => 0,
+            Some(0) => {
+                return Err(Error {
+                    kind: ErrorKind::InvalidArg,
+                    message: "max_kbps 0".into(),
+                });
+            }
+            Some(k) => k,
+        };
+        // SAFETY: a live viewer, a C string and a writable id.
+        self.request(|id| unsafe {
+            sys::rf_test_viewer_quality_set(self.raw, mid.as_ptr(), quality, max_kbps, id)
+        })
+    }
+
     /// Stops live on `mid`.
     pub fn live_stop(&self, mid: &str) -> Result<u32> {
         let mid = cstring(mid)?;
