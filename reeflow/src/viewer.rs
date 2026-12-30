@@ -413,4 +413,14 @@ impl TestViewer {
         // SAFETY: as above.
         self.request(|id| unsafe { sys::rf_test_viewer_stop(self.raw, request, id) })
     }
+
+    /// Sends `message` (a JSON object, at most 16 KiB) on `ctl` as it is,
+    /// with the caller's own `id` (API 0.7): for a host's own request
+    /// types, which reach its `ctl_request`. Replies come as
+    /// [`ViewerEvent::Reply`] with their type and request id.
+    pub fn ctl(&self, message: &str) -> Result<()> {
+        let message = cstring(message)?;
+        // SAFETY: a live handle and a C string.
+        check(unsafe { sys::rf_test_viewer_ctl(self.raw, message.as_ptr()) })
+    }
 }

@@ -205,6 +205,7 @@ type TalkPermitFn = Box<dyn Fn(&Who, &str) -> Option<String> + Send + Sync>;
 type TalkEventFn = Box<dyn Fn(&TalkEvent) + Send + Sync>;
 type EndedFn = Box<dyn Fn(&str, &str) + Send + Sync>;
 type LiveEventFn = Box<dyn Fn(&LiveEvent) + Send + Sync>;
+type CtlRequestFn = Box<dyn Fn(&str, &str) -> bool + Send + Sync>;
 
 /// The host's side of the server; each may be `None`. They run on engine
 /// threads.
@@ -230,6 +231,17 @@ pub struct WebRtcHosts {
     /// Live viewing events. They run on the session's thread: return
     /// quickly.
     pub live_event: Option<LiveEventFn>,
+    /// A `ctl` request of the offered session (its id, then the request's
+    /// JSON text) whose type the engine doesn't handle (API 0.7). `true`
+    /// takes it: the engine sends nothing and the host replies, now or
+    /// later, with [`WebRtc::ctl_send`]. `false`, or `None`, gets
+    /// `unsupported`. The engine's own types never come here.
+    ///
+    /// It runs on the session's engine thread, which waits for it: copy
+    /// what you need and return. It may call [`WebRtc::ctl_send`], which
+    /// doesn't wait; it must not block, or wait for another thread that
+    /// calls into the engine.
+    pub ctl_request: Option<CtlRequestFn>,
 }
 
 impl std::fmt::Debug for WebRtcHosts {
@@ -240,6 +252,7 @@ impl std::fmt::Debug for WebRtcHosts {
             .field("catalog", &self.catalog.is_some())
             .field("talk_permit", &self.talk_permit.is_some())
             .field("live_event", &self.live_event.is_some())
+            .field("ctl_request", &self.ctl_request.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -457,6 +470,26 @@ unsafe extern "C" fn on_live_event(user: *mut c_void, e: *const sys::rf_live_eve
     guard((), || f(&event));
 }
 
+unsafe extern "C" fn on_ctl_request(
+    user: *mut c_void,
+    session: *const c_char,
+    request: *const c_char,
+    len: usize,
+) -> bool {
+    // SAFETY: `user` is the server's hosts; `session` is borrowed.
+    let (h, session) = unsafe { (get::<Hosts>(user), borrowed(session)) };
+    let Some(f) = &h.hosts.ctl_request else {
+        return false;
+    };
+    if request.is_null() {
+        return false;
+    }
+    // SAFETY: `len` bytes of text at `request`, borrowed for the call.
+    let bytes = unsafe { std::slice::from_raw_parts(request.cast::<u8>(), len) };
+    let request = String::from_utf8_lossy(bytes);
+    guard(false, || f(&session, &request))
+}
+
 unsafe extern "C" fn on_ended(user: *mut c_void, session: *const c_char, reason: *const c_char) {
     // SAFETY: `user` is the server's hosts; the strings are borrowed.
     let (h, session, reason) = unsafe { (get::<Hosts>(user), borrowed(session), borrowed(reason)) };
@@ -572,6 +605,7 @@ impl WebRtc {
             ended: Some(on_ended),
             user,
             live_event: Some(on_live_event),
+            ctl_request: Some(on_ctl_request),
             destroy: Some(destroy::<Hosts>),
         };
         let mut raw = ptr::null_mut();
@@ -670,6 +704,21 @@ impl WebRtc {
         let s = cstring(session_id)?;
         // SAFETY: a live handle and a C string.
         check(unsafe { sys::rf_webrtc_close(self.raw, s.as_ptr()) })
+    }
+
+    /// Sends `message` (JSON text, at most 16 KiB) on the `ctl` channel of
+    /// the offered session `session_id` (API 0.7): a reply to a request
+    /// `ctl_request` took, or a notice of the host's own with `"id":null`.
+    /// It doesn't wait, and may be called from any thread, `ctl_request`
+    /// included. [`ErrorKind::Limit`](crate::ErrorKind::Limit): over 16 KiB.
+    /// [`ErrorKind::NotFound`](crate::ErrorKind::NotFound): no session with
+    /// this id has an open `ctl`. Either way nothing is sent. A message for
+    /// a channel that closes meanwhile, or whose client has stopped reading,
+    /// is dropped.
+    pub fn ctl_send(&self, session_id: &str, message: &str) -> Result<()> {
+        let (s, m) = (cstring(session_id)?, cstring(message)?);
+        // SAFETY: a live handle and C strings.
+        check(unsafe { sys::rf_webrtc_ctl_send(self.raw, s.as_ptr(), m.as_ptr()) })
     }
 
     /// Sessions now, including those being set up.
