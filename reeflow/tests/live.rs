@@ -1,7 +1,9 @@
 //! Live viewing events (API 0.5): the test viewer plays the test camera's
 //! stream live, and the host hears it start (who, the camera, the mid, the
 //! quality asked) and end with why: replaced by a new start on the mid,
-//! stopped, and the session closed. An unknown camera gives no event.
+//! stopped, and the session closed. An unknown camera gives no event. A
+//! quality request with a bitrate cap (API 0.7) keeps the mid on sub while
+//! main isn't known to fit, with no live event.
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -11,8 +13,8 @@ use std::time::Duration;
 
 use common::{wait_for, write_bars};
 use reeflow::{
-    Engine, EngineConfig, LiveEvent, LiveEventKind, LiveQuality, Lowest, Quality, Stream,
-    TestCamera, TestViewer, ViewerEvent, WebRtc, WebRtcConfig, WebRtcHosts, WhoKind,
+    Engine, EngineConfig, ErrorKind, LiveEvent, LiveEventKind, LiveQuality, Lowest, Quality,
+    Stream, TestCamera, TestViewer, ViewerEvent, WebRtc, WebRtcConfig, WebRtcHosts, WhoKind,
 };
 
 const LIMIT: Duration = Duration::from_secs(10);
@@ -89,6 +91,28 @@ fn the_host_hears_each_live_start_and_why_it_ended() {
     assert!(heard(3));
     check(1, LiveEventKind::Ended, Quality::Main, Some("replaced"));
     check(2, LiveEventKind::Started, Quality::Sub, None);
+
+    let asked = viewer
+        .quality_set(&mid, LiveQuality::Main, Some(1))
+        .unwrap();
+    let reply = |request: u32| {
+        events.lock().unwrap().iter().find_map(|e| match e {
+            ViewerEvent::Reply(r) if r.request == request && r.kind == "quality_state" => {
+                r.actual.clone()
+            }
+            _ => None,
+        })
+    };
+    assert!(wait_for(LIMIT, || reply(asked).is_some()));
+    assert_eq!(reply(asked).as_deref(), Some("sub"));
+    assert_eq!(log.lock().unwrap().len(), 3);
+    for bad in [Some(0), Some(10_000_001)] {
+        let e = viewer
+            .quality_set(&mid, LiveQuality::Main, bad)
+            .unwrap_err();
+        assert_eq!(e.kind, ErrorKind::InvalidArg, "{bad:?}");
+    }
+    viewer.quality_set(&mid, LiveQuality::Auto, None).unwrap();
 
     viewer.live_stop(&mid).unwrap();
     assert!(heard(4));
