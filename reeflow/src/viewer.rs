@@ -363,6 +363,39 @@ impl TestViewer {
         })
     }
 
+    /// Asks for `quality` on `mid` with a bitrate cap (API 0.7): the engine
+    /// keeps the mid on a stream whose measured bitrate fits under
+    /// `max_kbps` (`None`: no cap, `Some(0)` is refused). `Auto` asks for
+    /// main down to keyframes only on a very weak link. The answer comes as
+    /// a [`ViewerEvent::Reply`] of type `quality_state`.
+    pub fn quality_set(
+        &self,
+        mid: &str,
+        quality: LiveQuality,
+        max_kbps: Option<u32>,
+    ) -> Result<u32> {
+        let mid = cstring(mid)?;
+        let quality = match quality {
+            LiveQuality::Auto => sys::RF_QUALITY_AUTO,
+            LiveQuality::Main => sys::RF_QUALITY_MAIN,
+            LiveQuality::Sub => sys::RF_QUALITY_SUB,
+        };
+        let max_kbps = match max_kbps {
+            None => 0,
+            Some(0) => {
+                return Err(Error {
+                    kind: ErrorKind::InvalidArg,
+                    message: "max_kbps 0".into(),
+                });
+            }
+            Some(k) => k,
+        };
+        // SAFETY: a live viewer, a C string and a writable id.
+        self.request(|id| unsafe {
+            sys::rf_test_viewer_quality_set(self.raw, mid.as_ptr(), quality, max_kbps, id)
+        })
+    }
+
     /// Stops live on `mid`.
     pub fn live_stop(&self, mid: &str) -> Result<u32> {
         let mid = cstring(mid)?;
@@ -412,5 +445,15 @@ impl TestViewer {
     pub fn stop(&self, request: u32) -> Result<u32> {
         // SAFETY: as above.
         self.request(|id| unsafe { sys::rf_test_viewer_stop(self.raw, request, id) })
+    }
+
+    /// Sends `message` (a JSON object, at most 16 KiB) on `ctl` as it is,
+    /// with the caller's own `id` (API 0.7): for a host's own request
+    /// types, which reach its `ctl_request`. Replies come as
+    /// [`ViewerEvent::Reply`] with their type and request id.
+    pub fn ctl(&self, message: &str) -> Result<()> {
+        let message = cstring(message)?;
+        // SAFETY: a live handle and a C string.
+        check(unsafe { sys::rf_test_viewer_ctl(self.raw, message.as_ptr()) })
     }
 }
