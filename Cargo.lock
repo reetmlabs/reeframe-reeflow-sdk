@@ -70,7 +70,7 @@ checksum = "beec7eed7f5c4e28fcd0d431e33deda1cc005573e05cf652d00039e7a8877075"
 
 [[package]]
 name = "reeflow"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "reeflow-sys",
  "sha2",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "reeflow-sys"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "minisign-verify",
  "sha2",
