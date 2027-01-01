@@ -1,6 +1,6 @@
-//! The WebRTC server through the safe layer: a port picked, an offer that
-//! isn't SDP refused with invalid_offer through the future, and the hosts
-//! dropped once.
+//! The WebRTC server through the safe layer: a port picked, the announced
+//! addresses changed while it runs, an offer that isn't SDP refused with
+//! invalid_offer through the future, and the hosts dropped once.
 
 mod common;
 
@@ -35,6 +35,17 @@ fn webrtc_server_offers_and_hosts() {
     let server = WebRtc::start(&engine, WebRtcConfig::default(), hosts).unwrap();
     assert_ne!(server.port().unwrap(), 0);
     assert_eq!(server.sessions().unwrap(), 0);
+
+    // API 0.8: a bad list is refused, and a good one or none taken.
+    for bad in ["nope", "10.0.0.5,", "0.0.0.0", "a\0b"] {
+        assert_eq!(
+            server.set_announce(Some(bad)).unwrap_err().kind,
+            ErrorKind::InvalidArg,
+            "{bad}"
+        );
+    }
+    server.set_announce(Some("127.0.0.1, fd00::5")).unwrap();
+    server.set_announce(None).unwrap();
 
     let ice = [IceServer {
         urls: vec!["stun:127.0.0.1:3478".into()],

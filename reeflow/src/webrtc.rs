@@ -18,10 +18,12 @@ use crate::{Error, ErrorKind, Result, borrowed, check, cstring, text, write_c};
 pub struct WebRtcConfig {
     /// UDP address for media, such as "0.0.0.0:8555"; port 0 picks one.
     pub bind: String,
-    /// Address announced as the host candidate: an IP, such as "10.0.0.5",
-    /// with the bound port (SDK 0.3.1 and newer), or IP:port, such as
+    /// Addresses announced as host candidates, separated by commas (SDK
+    /// 0.7.4 and newer), such as "10.0.0.5,fd00::5": each an IP, with the
+    /// bound port (SDK 0.3.1 and newer), or IP:port, such as
     /// "203.0.113.7:40000" (a port forwarded to the bound one). `None`
-    /// announces the bound address.
+    /// announces the bound address, which peers can't use on a wildcard
+    /// bind. [`WebRtc::set_announce`] changes the list later.
     pub announce: Option<String>,
     /// Sessions at once; 0 gives 64.
     pub max_sessions: u32,
@@ -719,6 +721,23 @@ impl WebRtc {
         let (s, m) = (cstring(session_id)?, cstring(message)?);
         // SAFETY: a live handle and C strings.
         check(unsafe { sys::rf_webrtc_ctl_send(self.raw, s.as_ptr(), m.as_ptr()) })
+    }
+
+    /// Announces `announce` from now on (API 0.8), in the format of
+    /// [`WebRtcConfig::announce`]; `None` announces the bound address. For a
+    /// host whose address changed (a DHCP renewal) or that started before
+    /// the network was up. Sessions offered from now on get these host
+    /// candidates, and an ICE restart adds them to its session; running
+    /// sessions keep the addresses they connected on.
+    /// [`ErrorKind::InvalidArg`](crate::ErrorKind::InvalidArg): a list
+    /// [`WebRtc::start`] would refuse, or an address that can't be a host
+    /// candidate (unspecified, multicast, IPv4 link-local); the old list
+    /// stays.
+    pub fn set_announce(&self, announce: Option<&str>) -> Result<()> {
+        let announce = announce.map(cstring).transpose()?;
+        let ptr = announce.as_ref().map_or(ptr::null(), |a| a.as_ptr());
+        // SAFETY: a live handle, and NULL or a C string.
+        check(unsafe { sys::rf_webrtc_set_announce(self.raw, ptr) })
     }
 
     /// Sessions now, including those being set up.
