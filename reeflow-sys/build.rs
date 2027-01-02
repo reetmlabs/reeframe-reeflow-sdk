@@ -46,13 +46,13 @@ const PUBLIC_KEY: &str = "RWRD0FhT9bQcPPgrgsqUvCiCHsAuk3w1VVuoeA7QNIIFuAHBmnjbJs
 const RELEASES: &str = "https://github.com/reetmlabs/reeframe-reeflow-sdk/releases";
 
 /// The SDK release this crate version wraps; downloaded once it is pinned.
-const SDK_VERSION: &str = "0.8.4";
+const SDK_VERSION: &str = "0.8.5";
 
 /// The SHA-256 of each platform's archive for the SDK version this crate
 /// version wraps: (target, hex). Empty until the first release.
 const PINNED: &[(&str, &str)] = &[(
     "x86_64-unknown-linux-gnu",
-    "2319b4663d285a14723186686d0f418328e0451ebbb3fecf5870f6d061c14302",
+    "1d36b9cfb10541447b521512c3fca5c7a3581595637861a062e437756f101341",
 )];
 
 /// The API version the bindings were generated for.
